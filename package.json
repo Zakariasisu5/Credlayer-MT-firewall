@@ -8,6 +8,8 @@
     "build": "anchor build",
     "sync-idl": "node scripts/sync-idl.mjs",
     "test": "anchor test",
+    "test:frontend-solana": "ts-mocha -p tests/tsconfig.json -t 100000 tests/frontend-solana.test.ts tests/wallet-assessment.test.ts",
+    "test:devnet:e2e": "ts-node -P tests/tsconfig.json scripts/devnet-e2e.ts",
     "sdk:typecheck": "npm run typecheck -w sdk",
     "lint:rust": "cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings"
   },

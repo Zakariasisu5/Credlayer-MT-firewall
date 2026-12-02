@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ResourceState, ServiceResult } from "../services/types";
 import { isEmptyResult } from "../services/types";
 
 type ServiceLoader<T> = () => ServiceResult<T> | Promise<ServiceResult<T>>;
+
+export interface ServiceResource<T> {
+  state: ResourceState<T>;
+  refresh: () => void;
+}
 
 function toResourceState<T>(result: ServiceResult<T>): ResourceState<T> {
   if (result.status === "unavailable") {
@@ -16,8 +21,10 @@ function toResourceState<T>(result: ServiceResult<T>): ResourceState<T> {
 
 export function useServiceResource<T>(
   load: ServiceLoader<T>,
-): ResourceState<T> {
+): ServiceResource<T> {
   const [state, setState] = useState<ResourceState<T>>({ status: "initial" });
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
     let active = true;
@@ -51,7 +58,7 @@ export function useServiceResource<T>(
     return () => {
       active = false;
     };
-  }, [load]);
+  }, [load, revision]);
 
-  return state;
+  return { state, refresh };
 }

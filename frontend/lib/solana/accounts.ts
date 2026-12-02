@@ -9,6 +9,7 @@ import type {
   MarketAlertRecord,
   MarketRecord,
   PlatformConfigurationRecord,
+  ReporterRecord,
   WalletRiskAssessment,
 } from "./types";
 
@@ -17,7 +18,7 @@ export type AccountReadResult =
   | { status: "not-found"; address: string }
   | { status: "error"; message: string };
 
-interface AccountLayout {
+export interface AccountLayout {
   discriminator: string;
   dataSize: number;
 }
@@ -27,6 +28,7 @@ const ACCOUNT_LAYOUTS = {
   MarketAccount: { discriminator: "afwFqcydEve", dataSize: 115 },
   WalletRiskAttestation: { discriminator: "gLDJQeuDhZb", dataSize: 126 },
   MarketIntegrityAlert: { discriminator: "JcyuegLJha", dataSize: 204 },
+  ReporterAccount: { discriminator: "M6Di2Nk42F9", dataSize: 82 },
 } satisfies Record<string, AccountLayout>;
 
 export async function fetchAccountInfo(address: PublicKey): Promise<AccountReadResult> {
@@ -145,6 +147,7 @@ const DISCRIMINATOR_BYTES: Record<string, number[]> = {
   [ACCOUNT_LAYOUTS.MarketAccount.discriminator]: [201, 78, 187, 225, 240, 198, 201, 251],
   [ACCOUNT_LAYOUTS.WalletRiskAttestation.discriminator]: [235, 37, 105, 36, 113, 163, 14, 130],
   [ACCOUNT_LAYOUTS.MarketIntegrityAlert.discriminator]: [1, 208, 248, 230, 115, 7, 197, 29],
+  [ACCOUNT_LAYOUTS.ReporterAccount.discriminator]: [120, 28, 52, 2, 75, 77, 169, 96],
 };
 
 function classificationLabel(value: number): string {
@@ -261,6 +264,37 @@ export function decodeMarketAlert(
     createdAt,
     status,
   };
+}
+
+export function decodeReporterAccount(
+  address: PublicKey,
+  data: Buffer,
+): ReporterRecord {
+  const reader = createReader(data, ACCOUNT_LAYOUTS.ReporterAccount);
+  const walletAddress = reader.readPublicKey().toBase58();
+  const addedBy = reader.readPublicKey().toBase58();
+  const active = reader.readBool();
+  const addedAt = reader.readI64();
+  reader.readU8();
+  reader.finish();
+  return { address: address.toBase58(), walletAddress, addedBy, active, addedAt };
+}
+
+export async function fetchDecodedAccount<T>(
+  address: PublicKey,
+  decode: (address: PublicKey, data: Buffer) => T,
+): Promise<T | null> {
+  const result = await fetchAccountInfo(address);
+  if (result.status === "error") {
+    throw new Error(result.message);
+  }
+  if (result.status === "not-found") {
+    return null;
+  }
+  if (!result.account.owner.equals(requireProgramId())) {
+    throw new Error(`Account ${address.toBase58()} is not owned by the configured CredLayer program.`);
+  }
+  return decode(address, result.account.data);
 }
 
 export async function fetchPlatformConfiguration() {

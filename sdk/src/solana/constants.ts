@@ -2,7 +2,7 @@ import { PublicKey } from "@solana/web3.js";
 
 const env = (k: string): string | undefined => (typeof process !== "undefined" ? process.env[k] : undefined);
 
-export const PROGRAM_ID = new PublicKey(env("CREDLAYER_PROGRAM_ID") ?? "FKeAddByFXGKFjvASenZdTmfAVkZTuoN8SA5gQGbQ4Vq");
+export const PROGRAM_ID = new PublicKey(env("CREDLAYER_PROGRAM_ID") ?? "HNRffdAfXkcxybSU5fSKRKL9yYUvEd5QVVk7KJVzNq8Y");
 export const RPC_URL = env("CREDLAYER_RPC_URL") ?? "https://api.devnet.solana.com";
 export const BPF_LOADER_UPGRADEABLE = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 

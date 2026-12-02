@@ -37,16 +37,27 @@ export interface ActivityRecord {
   blockTime: number | null;
   confirmationStatus: string;
   failed: boolean;
+  instructionName: string | null;
+  relatedAddress: string | null;
+  relatedEntity: string | null;
 }
 
 export interface PlatformConfigurationRecord {
   programId: string;
   configAddress: string;
   initialized: boolean;
-  paused: boolean | null;
-  admin: string | null;
-  authority: string | null;
-  maxAttestationTtlSeconds: number | null;
+  paused: boolean;
+  admin: string;
+  authority: string;
+  maxAttestationTtlSeconds: number;
+}
+
+export interface ReporterRecord {
+  address: string;
+  walletAddress: string;
+  addedBy: string;
+  active: boolean;
+  addedAt: number;
 }
 
 export type WalletAttestationRecord = WalletRiskAssessment;

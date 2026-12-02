@@ -1,6 +1,98 @@
-@tailwind base;@tailwind components;@tailwind utilities;
-html,body{background:#0b1220;color:#e6ebf4;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
-.wallet-adapter-button{height:36px!important;font-size:13px!important;border-radius:4px!important;background:#1b2a45!important;border:1px solid #223048!important}
-.wallet-adapter-modal-wrapper{background:#111a2c!important}
-@keyframes sheet{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}.sheet{animation:sheet .18s ease-out}
-@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+  overflow-x: hidden;
+  background: #0b1220;
+  color: #e6ebf4;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  min-width: 320px;
+  background-image: radial-gradient(ellipse at 50% -20%, rgb(39 70 123 / 18%), transparent 55%);
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid #78a5ff;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(91 141 239 / 35%);
+  color: #fff;
+}
+
+.wallet-adapter-button {
+  height: 40px !important;
+  padding: 0 14px !important;
+  border: 1px solid #2e4162 !important;
+  border-radius: 9px !important;
+  background: #17243b !important;
+  color: #e6ebf4 !important;
+  font-size: 13px !important;
+}
+
+.wallet-adapter-button:not([disabled]):hover {
+  background: #213452 !important;
+}
+
+.wallet-adapter-modal-wrapper {
+  border: 1px solid #2e4162 !important;
+  border-radius: 14px !important;
+  background: #111a2c !important;
+}
+
+.wallet-adapter-modal {
+  z-index: 60;
+}
+
+@keyframes sheet {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.sheet {
+  animation: sheet 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

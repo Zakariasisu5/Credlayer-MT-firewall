@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-credlayer = "FKeAddByFXGKFjvASenZdTmfAVkZTuoN8SA5gQGbQ4Vq"
+credlayer = "HNRffdAfXkcxybSU5fSKRKL9yYUvEd5QVVk7KJVzNq8Y"
 
 [programs.devnet]
-credlayer = "FKeAddByFXGKFjvASenZdTmfAVkZTuoN8SA5gQGbQ4Vq"
+credlayer = "HNRffdAfXkcxybSU5fSKRKL9yYUvEd5QVVk7KJVzNq8Y"
 
 [registry]
 url = "https://api.apr.dev"
