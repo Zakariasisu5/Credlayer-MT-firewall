@@ -1,0 +1,11 @@
+{
+  "name": "@credlayer/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for the CredLayer Solana program",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc -p tsconfig.json --noEmit" },
+  "dependencies": { "@coral-xyz/anchor": "0.31.1", "@solana/web3.js": "^1.95.3" },
+  "devDependencies": { "typescript": "^5.5.4", "@types/node": "^20" }
+}

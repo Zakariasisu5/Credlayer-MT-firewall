@@ -1,0 +1,26 @@
+{
+  "name": "credlayer-solana",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "workspaces": ["sdk"],
+  "scripts": {
+    "build": "anchor build",
+    "sync-idl": "node scripts/sync-idl.mjs",
+    "test": "anchor test",
+    "sdk:typecheck": "npm run typecheck -w sdk",
+    "lint:rust": "cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings"
+  },
+  "devDependencies": {
+    "@coral-xyz/anchor": "0.31.1",
+    "@solana/web3.js": "^1.95.3",
+    "@types/chai": "^4.3.19",
+    "@types/mocha": "^10.0.8",
+    "@types/node": "^20",
+    "chai": "^4.5.0",
+    "mocha": "^10.7.3",
+    "ts-mocha": "^10.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.4"
+  }
+}

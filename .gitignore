@@ -1,0 +1,10 @@
+target/
+!target/idl/
+!target/types/
+target/deploy/*.json
+.anchor/
+test-ledger/
+node_modules/
+dist/
+*.keypair.json
+.env

@@ -1,0 +1,23 @@
+[toolchain]
+anchor_version = "0.31.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+credlayer = "FKeAddByFXGKFjvASenZdTmfAVkZTuoN8SA5gQGbQ4Vq"
+
+[programs.devnet]
+credlayer = "FKeAddByFXGKFjvASenZdTmfAVkZTuoN8SA5gQGbQ4Vq"
+
+[registry]
+url = "https://api.apr.dev"
+
+# Localnet so `anchor test` starts a local validator. Deploy with: anchor deploy --provider.cluster devnet
+[provider]
+cluster = "Localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "npx ts-mocha -p ./tests/tsconfig.json -t 1000000 tests/**/*.test.ts"
