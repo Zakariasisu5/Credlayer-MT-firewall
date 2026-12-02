@@ -1,0 +1,6 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+html,body{background:#0b1220;color:#e6ebf4;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+.wallet-adapter-button{height:36px!important;font-size:13px!important;border-radius:4px!important;background:#1b2a45!important;border:1px solid #223048!important}
+.wallet-adapter-modal-wrapper{background:#111a2c!important}
+@keyframes sheet{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}.sheet{animation:sheet .18s ease-out}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}

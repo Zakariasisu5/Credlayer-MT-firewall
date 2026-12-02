@@ -1,0 +1,39 @@
+{
+ "name": "credlayer-frontend",
+ "version": "0.1.0",
+ "private": true,
+ "scripts": {
+  "dev": "next dev",
+  "build": "next build",
+  "start": "next start"
+ },
+ "dependencies": {
+  "next": "14.2.15",
+  "react": "18.3.1",
+  "react-dom": "18.3.1",
+  "@solana/web3.js": "^1.95.3",
+  "@solana/wallet-adapter-base": "^0.9.23",
+  "@solana/wallet-adapter-react": "^0.15.35",
+  "@solana/wallet-adapter-react-ui": "^0.9.35",
+  "@solana/wallet-adapter-phantom": "^0.9.24",
+  "@solana/wallet-adapter-solflare": "^0.6.28",
+  "recharts": "^2.12.7",
+  "sonner": "^1.5.0",
+  "zod": "^3.23.8",
+  "lucide-react": "^0.453.0",
+  "bs58": "^5.0.0"
+ },
+ "devDependencies": {
+  "typescript": "^5.5.4",
+  "@types/node": "^20",
+  "@types/react": "18.3.12",
+  "@types/react-dom": "18.3.1",
+  "tailwindcss": "^3.4.13",
+  "postcss": "^8",
+  "autoprefixer": "^10"
+ },
+ "overrides": {
+  "@types/react": "18.3.12",
+  "@types/react-dom": "18.3.1"
+ }
+}
