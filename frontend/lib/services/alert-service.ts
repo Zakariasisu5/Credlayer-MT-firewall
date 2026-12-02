@@ -1,9 +1,17 @@
 import type { MarketAlertRecord } from "../solana/types";
+import {
+  accountLayouts,
+  decodeMarketAlert,
+  fetchProgramAccounts,
+} from "../solana/accounts";
 import type { ServiceResult } from "./types";
 
-export function getMarketAlerts(): ServiceResult<MarketAlertRecord[]> {
+export async function getMarketAlerts(): Promise<ServiceResult<MarketAlertRecord[]>> {
+  const accounts = await fetchProgramAccounts(accountLayouts.MarketIntegrityAlert);
   return {
-    status: "unavailable",
-    message: "Alert integration pending. No verified market integrity alerts are currently available.",
+    status: "available",
+    data: accounts
+      .map(({ pubkey, account }) => decodeMarketAlert(pubkey, account.data))
+      .sort((left, right) => right.createdAt - left.createdAt),
   };
 }

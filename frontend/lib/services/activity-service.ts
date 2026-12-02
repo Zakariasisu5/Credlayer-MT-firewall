@@ -1,9 +1,21 @@
 import type { ActivityRecord } from "../solana/types";
+import { getConnection } from "../solana/connection";
+import { requireProgramId } from "../solana/program";
 import type { ServiceResult } from "./types";
 
-export function getActivity(): ServiceResult<ActivityRecord[]> {
+export async function getActivity(): Promise<ServiceResult<ActivityRecord[]>> {
+  const signatures = await getConnection().getSignaturesForAddress(
+    requireProgramId(),
+    { limit: 25 },
+  );
   return {
-    status: "unavailable",
-    message: "On-chain activity will appear here after contract integration.",
+    status: "available",
+    data: signatures.map((signature) => ({
+      signature: signature.signature,
+      slot: signature.slot,
+      blockTime: signature.blockTime ?? null,
+      confirmationStatus: signature.confirmationStatus ?? "unknown",
+      failed: signature.err !== null,
+    })),
   };
 }

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { useActivity } from "@/lib/hooks/use-activity";
 import { useMarketAlerts } from "@/lib/hooks/use-market-alerts";
 import { useMarkets } from "@/lib/hooks/use-markets";
+import { useProgramStatus } from "@/lib/hooks/use-program-status";
 import { useWalletRisk } from "@/lib/hooks/use-wallet-risk";
 import { SOLANA_NETWORK } from "@/lib/solana/constants";
 import { getWalletErrorMessage } from "@/lib/solana/wallet";
@@ -17,8 +18,10 @@ import type {
   ActivityRecord,
   MarketAlertRecord,
   MarketRecord,
+  PlatformConfigurationRecord,
   WalletRiskAssessment,
 } from "@/lib/solana/types";
+import type { ProgramStatusRecord } from "@/lib/services/program-service";
 
 const WalletButton = dynamic(
   () => import("@solana/wallet-adapter-react-ui").then((module) => module.WalletMultiButton),
@@ -80,13 +83,22 @@ function MarketRecords({ records }: { records: MarketRecord[] }) {
     <ul className="space-y-2">
       {records.map((market) => (
         <li key={market.address} className="border-t border-line pt-2 first:border-0 first:pt-0">
-          <div className="text-ink">{market.name}</div>
+          <div className="text-ink">Market ID {market.marketId}</div>
           <div className="break-all font-mono text-xs">{market.address}</div>
-          <div>{market.isActive ? "Active" : "Inactive"}</div>
+          <div>{market.isActive ? "Active" : "Inactive"} · Maximum risk score {market.maximumRiskScore}</div>
+          <div className="break-all text-xs">Name hash: {market.marketNameHash}</div>
+          <div className="break-all text-xs">Operator: {market.operator}</div>
+          <time dateTime={new Date(market.createdAt * 1000).toISOString()}>
+            Created {new Date(market.createdAt * 1000).toLocaleString()}
+          </time>
         </li>
       ))}
     </ul>
   );
+}
+
+function alertStatusLabel(status: number): string {
+  return ["New", "Under review", "Resolved"][status] ?? `Unknown status (${status})`;
 }
 
 function AlertRecords({ records }: { records: MarketAlertRecord[] }) {
@@ -94,8 +106,10 @@ function AlertRecords({ records }: { records: MarketAlertRecord[] }) {
     <ul className="space-y-2">
       {records.map((alert) => (
         <li key={alert.address} className="border-t border-line pt-2 first:border-0 first:pt-0">
-          <div className="text-ink">{alert.alertType} · {alert.severity}</div>
-          <div>Market {alert.marketAddress} · {alert.status}</div>
+          <div className="text-ink">Alert {alert.alertId} · Severity {alert.severity} · Type {alert.alertType}</div>
+          <div>Market {alert.marketAddress} · {alertStatusLabel(alert.status)}</div>
+          <div className="break-all text-xs">Reporter: {alert.reporter}</div>
+          <div className="break-all text-xs">Evidence hash: {alert.evidenceHash}</div>
           <time dateTime={new Date(alert.createdAt * 1000).toISOString()}>
             {new Date(alert.createdAt * 1000).toLocaleString()}
           </time>
@@ -125,6 +139,7 @@ function ActivityRecords({ records }: { records: ActivityRecord[] }) {
             </a>
           )}
           <div>Slot {activity.slot}</div>
+          <div>{activity.failed ? "Failed transaction" : "Successful transaction"} · {activity.confirmationStatus}</div>
           {activity.blockTime !== null && (
             <time dateTime={new Date(activity.blockTime * 1000).toISOString()}>
               {new Date(activity.blockTime * 1000).toLocaleString()}
@@ -139,22 +154,51 @@ function ActivityRecords({ records }: { records: ActivityRecord[] }) {
 function RiskAssessment({ assessment }: { assessment: WalletRiskAssessment }) {
   return (
     <div className="space-y-1">
-      <div className="text-ink">Risk score: {assessment.riskScore}</div>
+      <div className="text-ink">Recorded risk score: {assessment.riskScore}</div>
       <div>Classification: {assessment.classification}</div>
+      <div>Revocation: {assessment.revoked ? "Revoked" : "Not revoked"}</div>
       <time dateTime={new Date(assessment.assessedAt * 1000).toISOString()}>
         Assessed {new Date(assessment.assessedAt * 1000).toLocaleString()}
       </time>
-      <div className="break-all">Evidence hash: {assessment.evidenceHash}</div>
+      <time dateTime={new Date(assessment.expiresAt * 1000).toISOString()}>
+        Expires {new Date(assessment.expiresAt * 1000).toLocaleString()}
+      </time>
+      <div className="break-all">Attestor: {assessment.attestor}</div>
+      <div className="break-all">On-chain evidence hash: {assessment.evidenceHash}</div>
+    </div>
+  );
+}
+
+function ProgramStatus({ status }: { status: ProgramStatusRecord }) {
+  const configuration: PlatformConfigurationRecord | null = status.platformConfiguration;
+
+  return (
+    <div className="space-y-1">
+      <div className="text-ink">Executable program found on {SOLANA_NETWORK}.</div>
+      <div className="break-all font-mono text-xs">{status.programId}</div>
+      {configuration ? (
+        <>
+          <div>Platform initialized: {configuration.initialized ? "Yes" : "No"}</div>
+          <div>Paused: {configuration.paused ? "Yes" : "No"}</div>
+          <div className="break-all text-xs">Platform authority: {configuration.authority}</div>
+          <div className="break-all text-xs">Administrator: {configuration.admin}</div>
+        </>
+      ) : (
+        <div>Platform configuration has not been initialized on-chain.</div>
+      )}
     </div>
   );
 }
 
 function Overview() {
   const { publicKey } = useWallet();
+  const configuredReadOnlyWallet = process.env.NEXT_PUBLIC_CREDLAYER_WALLET_ADDRESS?.trim() || null;
+  const walletAddress = publicKey?.toBase58() ?? configuredReadOnlyWallet;
   const markets = useMarkets();
-  const risk = useWalletRisk(publicKey?.toBase58() ?? null);
+  const risk = useWalletRisk(walletAddress);
   const alerts = useMarketAlerts();
   const activity = useActivity();
+  const programStatus = useProgramStatus();
 
   return (
     <div className="space-y-3">
@@ -163,39 +207,46 @@ function Overview() {
           <ShieldCheck size={16} className="text-acc" />
           CredLayer · {SOLANA_NETWORK === "mainnet-beta" ? "Mainnet" : SOLANA_NETWORK}
         </div>
-        <p className="mt-2 text-sm">Contract integration pending.</p>
+        <p className="mt-2 text-sm">Read-only on-chain data. This dashboard will not request transaction signatures.</p>
         <p className="mt-1 text-xs text-mute">
-          Market, risk, alert, and activity data will appear only after verified integrations are connected.
+          Risk assessments, markets, alerts, and activity are read from the configured CredLayer program and selected network.
         </p>
       </div>
       <ResourcePanel
+        title="Contract status"
+        state={programStatus}
+        initialMessage="Checking the configured Solana program."
+        emptyMessage="No program deployment status is available."
+        renderData={(status) => <ProgramStatus status={status} />}
+      />
+      <ResourcePanel
         title="Market Monitor"
         state={markets}
-        initialMessage="Market data has not been requested."
-        emptyMessage="No market data available."
+        initialMessage="Market monitoring will become available when the market data integration is connected."
+        emptyMessage="No on-chain markets are registered."
         renderData={(records) => <MarketRecords records={records} />}
       />
       <ResourcePanel
         title="Wallet Intelligence"
         state={risk}
-        initialMessage="Connect a Solana wallet to get started."
-        emptyMessage="No wallet assessment available."
+        initialMessage="Connect a Solana wallet or configure a read-only wallet address."
+        emptyMessage="No on-chain risk attestation is recorded for this wallet."
         renderData={(assessment) => assessment
           ? <RiskAssessment assessment={assessment} />
-          : "No wallet assessment available."}
+          : "No on-chain risk attestation is recorded for this wallet."}
       />
       <ResourcePanel
         title="Alerts"
         state={alerts}
-        initialMessage="Alert data has not been requested."
-        emptyMessage="No alerts have been recorded."
+        initialMessage="Reading CredLayer alert accounts."
+        emptyMessage="No on-chain market alerts are recorded."
         renderData={(records) => <AlertRecords records={records} />}
       />
       <ResourcePanel
         title="Activity"
         state={activity}
-        initialMessage="Activity data has not been requested."
-        emptyMessage="No on-chain activity is available."
+        initialMessage="Reading recent transactions that reference the CredLayer program."
+        emptyMessage="No program transaction activity is available."
         renderData={(records) => <ActivityRecords records={records} />}
       />
     </div>
@@ -208,8 +259,8 @@ function Markets() {
     <ResourcePanel
       title="Market Monitor"
       state={markets}
-      initialMessage="Market data has not been requested."
-      emptyMessage="No market data available."
+      initialMessage="Reading CredLayer market accounts."
+      emptyMessage="No on-chain markets are registered."
       renderData={(records) => <MarketRecords records={records} />}
     />
   );
@@ -217,7 +268,9 @@ function Markets() {
 
 function Wallets() {
   const { connected, connecting, disconnect, disconnecting, publicKey, wallets } = useWallet();
-  const risk = useWalletRisk(publicKey?.toBase58() ?? null);
+  const configuredReadOnlyWallet = process.env.NEXT_PUBLIC_CREDLAYER_WALLET_ADDRESS?.trim() || null;
+  const walletAddress = publicKey?.toBase58() ?? configuredReadOnlyWallet;
+  const risk = useWalletRisk(walletAddress);
   const availableWallets = wallets.filter(
     ({ readyState }) => readyState !== WalletReadyState.NotDetected,
   );
@@ -249,7 +302,13 @@ function Wallets() {
           </>
         ) : (
           <>
-            <p className="mt-2 text-sm text-mute">Connect a Solana wallet to get started.</p>
+            <p className="mt-2 text-sm text-mute">No wallet is connected. The read-only lookup below does not connect or sign with this address.</p>
+            {configuredReadOnlyWallet && (
+              <>
+                <div className="mt-3 text-xs text-mute">Configured read-only lookup address</div>
+                <div className="mt-1 break-all font-mono text-sm">{configuredReadOnlyWallet}</div>
+              </>
+            )}
             {availableWallets.length === 0 && (
               <p className="mt-2 text-xs text-mute">
                 No compatible wallet is currently detected. Install a supported wallet or use a Wallet Standard-compatible wallet.
@@ -262,11 +321,11 @@ function Wallets() {
       <ResourcePanel
         title="Wallet assessment"
         state={risk}
-        initialMessage="No wallet assessment available."
-        emptyMessage="No wallet assessment available."
+        initialMessage="Reading this wallet's on-chain attestation."
+        emptyMessage="No on-chain risk attestation is recorded for this wallet."
         renderData={(assessment) => assessment
           ? <RiskAssessment assessment={assessment} />
-          : "No wallet assessment available."}
+          : "No on-chain risk attestation is recorded for this wallet."}
       />
     </div>
   );
@@ -278,8 +337,8 @@ function Alerts() {
     <ResourcePanel
       title="Market integrity alerts"
       state={alerts}
-      initialMessage="Alert data has not been requested."
-      emptyMessage="No verified market integrity alerts are currently available."
+      initialMessage="Reading CredLayer alert accounts."
+      emptyMessage="No on-chain market alerts are recorded."
       renderData={(records) => <AlertRecords records={records} />}
     />
   );
@@ -291,8 +350,8 @@ function ActivityLog() {
     <ResourcePanel
       title="On-chain activity"
       state={activity}
-      initialMessage="Activity data has not been requested."
-      emptyMessage="On-chain activity will appear here after contract integration."
+      initialMessage="Reading recent transactions that reference the CredLayer program."
+      emptyMessage="No program transaction activity is available."
       renderData={(records) => <ActivityRecords records={records} />}
     />
   );

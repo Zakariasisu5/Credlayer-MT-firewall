@@ -11,5 +11,5 @@ export type ResourceState<T> =
   | { status: "error"; message: string };
 
 export function isEmptyResult(data: unknown): boolean {
-  return Array.isArray(data) && data.length === 0;
+  return data == null || (Array.isArray(data) && data.length === 0);
 }

@@ -9,7 +9,9 @@ export async function confirmTransaction(
   strategy: TransactionConfirmationStrategy | TransactionSignature,
   connection: Connection = getConnection(),
 ): Promise<void> {
-  const confirmation = await connection.confirmTransaction(strategy, "confirmed");
+  const confirmation = typeof strategy === "string"
+    ? await connection.confirmTransaction(strategy, "confirmed")
+    : await connection.confirmTransaction(strategy, "confirmed");
   if (confirmation.value.err) {
     throw new Error(`Solana transaction failed: ${JSON.stringify(confirmation.value.err)}`);
   }
