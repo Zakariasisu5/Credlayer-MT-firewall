@@ -15,7 +15,6 @@ import { SOLANA_NETWORK } from "@/lib/solana/constants";
 import { getWalletErrorMessage } from "@/lib/solana/wallet";
 import {
   AlertWriteActions,
-  InitializePlatformAction,
   MarketWriteActions,
   WalletWriteActions,
 } from "@/components/WriteActions";
@@ -108,7 +107,6 @@ function PageHeading({
   return (
     <div className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p className="text-xs font-medium uppercase tracking-[0.18em] text-acc">Market Integrity Firewall</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-mute">{description}</p>
       </div>
@@ -132,13 +130,26 @@ function isBusy(state: { status: string }): boolean {
   return state.status === "initial" || state.status === "loading";
 }
 
-function MetricCard({ label, value, detail }: { label: string; value: string | number; detail: string }) {
+function MetricCard({
+  href,
+  label,
+  value,
+  detail,
+}: {
+  href: string;
+  label: string;
+  value: string | number;
+  detail: string;
+}) {
   return (
-    <div className="rounded-xl border border-line bg-panel p-4 shadow-sm">
+    <a
+      href={href}
+      className="block rounded-xl border border-line bg-panel p-4 shadow-sm transition hover:border-acc/50 hover:bg-line/50"
+    >
       <div className="text-xs font-medium uppercase tracking-wide text-mute">{label}</div>
       <div className="mt-3 text-2xl font-semibold tabular-nums text-ink">{value}</div>
       <div className="mt-1 text-xs text-mute">{detail}</div>
-    </div>
+    </a>
   );
 }
 
@@ -325,6 +336,14 @@ function Overview() {
   const alertsData = alerts.status === "success" ? alerts.data : alerts.status === "empty" ? [] : null;
   const activityData = activity.status === "success" ? activity.data : activity.status === "empty" ? [] : null;
   const refreshing = [markets, risk, alerts, activity, programStatus.state].some(isBusy);
+  const assessment = risk.status === "success" ? risk.data : null;
+  const assessmentValue = assessment
+    ? `${assessment.riskScore}/100`
+    : risk.status === "empty" || risk.status === "success"
+      ? "No record"
+      : risk.status === "error" || risk.status === "unavailable"
+        ? "Unavailable"
+        : "—";
   const refreshAll = () => {
     marketsResource.refresh();
     riskResource.refresh();
@@ -337,90 +356,69 @@ function Overview() {
     <div className="space-y-5">
       <PageHeading
         title="Overview"
-        description="A live view of records read from the configured CredLayer program. Missing data stays missing; no risk scores or activity are estimated."
+        description="On-chain markets, wallet assessments, alerts, and program activity."
         onRefresh={refreshAll}
         refreshing={refreshing}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
+          href="#markets"
           label="Registered markets"
           value={marketsData === null ? "—" : marketsData.length}
-          detail={marketsData === null ? "Waiting for market data" : "On-chain market accounts"}
+          detail={marketsData === null ? "Data unavailable" : "View registered markets"}
         />
         <MetricCard
-          label="Active markets"
-          value={marketsData === null ? "—" : marketsData.filter((market) => market.isActive).length}
-          detail={marketsData === null ? "Not available yet" : "Currently active on-chain"}
+          href="#wallets"
+          label="Wallet assessment"
+          value={assessmentValue}
+          detail={assessment ? `${assessment.classification} · On-chain` : "View wallet intelligence"}
         />
         <MetricCard
+          href="#alerts"
           label="Market alerts"
           value={alertsData === null ? "—" : alertsData.length}
-          detail={alertsData === null ? "Waiting for alert data" : "Recorded by authorized reporters"}
+          detail={alertsData === null ? "Data unavailable" : "View verified records"}
         />
         <MetricCard
+          href="#activity"
           label="Recent instructions"
           value={activityData === null ? "—" : activityData.length}
-          detail={activityData === null ? "Waiting for activity data" : "Transactions referencing the program"}
+          detail={activityData === null ? "Data unavailable" : "View program transactions"}
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3">
+      <section className="rounded-xl border border-line bg-panel p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-lg border border-acc/30 bg-acc/10 text-acc">
             <ShieldCheck size={17} />
           </span>
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="text-sm font-medium text-ink">CredLayer program</div>
-            <div className="mt-0.5 text-xs text-mute">
+            <div className="mt-1 text-xs text-mute">
               {programStatus.state.status === "success"
-                ? `Available on ${SOLANA_NETWORK}`
+                ? programStatus.state.data.platformConfiguration
+                  ? !programStatus.state.data.platformConfiguration.initialized
+                    ? "Initialization required"
+                    : programStatus.state.data.platformConfiguration.paused
+                      ? "Platform paused"
+                      : "Platform initialized"
+                  : "Platform setup required"
                 : programStatus.state.status === "error" || programStatus.state.status === "unavailable"
-                  ? "Program status could not be verified"
-                  : `Checking ${SOLANA_NETWORK} configuration`}
+                  ? "Could not verify program status"
+                  : "Checking program status"}
             </div>
           </div>
         </div>
-        <span className="rounded-full border border-line px-3 py-1 text-xs font-medium uppercase tracking-wide text-mute">
-          {SOLANA_NETWORK}
-        </span>
-      </div>
-      <ResourcePanel
-        title="Contract status"
-        state={programStatus.state}
-        initialMessage="Checking the configured Solana program."
-        emptyMessage="No program deployment status is available."
-        renderData={(status) => <ProgramStatus status={status} />}
-      />
-      <InitializePlatformAction onComplete={programStatus.refresh} />
-      <ResourcePanel
-        title="Market Monitor"
-        state={markets}
-        initialMessage="Market monitoring will become available when the market data integration is connected."
-        emptyMessage="No on-chain markets are registered."
-        renderData={(records) => <MarketRecords records={records} />}
-      />
-      <ResourcePanel
-        title="Wallet Intelligence"
-        state={risk}
-        initialMessage="Connect a Solana wallet or configure a read-only wallet address."
-        emptyMessage="No on-chain risk attestation is recorded for this wallet."
-        renderData={(assessment) => assessment
-          ? <RiskAssessment assessment={assessment} />
-          : "No on-chain risk attestation is recorded for this wallet."}
-      />
-      <ResourcePanel
-        title="Alerts"
-        state={alerts}
-        initialMessage="Reading CredLayer alert accounts."
-        emptyMessage="No on-chain market alerts are recorded."
-        renderData={(records) => <AlertRecords records={records} />}
-      />
-      <ResourcePanel
-        title="Activity"
-        state={activity}
-        initialMessage="Reading recent transactions that reference the CredLayer program."
-        emptyMessage="No program transaction activity is available."
-        renderData={(records) => <ActivityRecords records={records} />}
-      />
+        <details className="mt-4 border-t border-line pt-3">
+          <summary className="cursor-pointer text-xs font-medium text-mute hover:text-ink">Program details</summary>
+          <div className="mt-3 text-xs text-mute">
+            {programStatus.state.status === "success"
+              ? <ProgramStatus status={programStatus.state.data} />
+              : programStatus.state.status === "error" || programStatus.state.status === "unavailable"
+                ? programStatus.state.message
+                : "Program configuration is loading."}
+          </div>
+        </details>
+      </section>
     </div>
   );
 }
@@ -432,7 +430,7 @@ function Markets() {
     <div className="space-y-5">
       <PageHeading
         title="Markets"
-        description="Registered markets and their on-chain operator settings. The contract stores a market identifier and name hash, not a display name."
+        description="Registered markets and their on-chain operator settings."
         onRefresh={marketsResource.refresh}
         refreshing={refreshing}
       />
@@ -487,37 +485,34 @@ function Wallets() {
     <div className="space-y-5">
       <PageHeading
         title="Wallet intelligence"
-        description="Inspect an on-chain wallet attestation or generate an assessment from confirmed RPC transaction history."
+        description="View recorded attestations or generate a report from confirmed wallet transactions."
         onRefresh={refreshWallet}
         refreshing={refreshing}
       />
       <section className="overflow-hidden rounded-xl border border-line bg-panel shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 place-items-center border border-acc/40 bg-acc/10 text-acc">
+            <div className="grid h-9 w-9 place-items-center rounded-lg border border-acc/40 bg-acc/10 text-acc">
               <ShieldCheck size={18} />
             </div>
             <div>
-              <h2 className="text-sm font-medium">Solana wallet</h2>
-              <p className="mt-1 text-xs text-mute">
-                Connect only when you want to sign. Viewing reports and on-chain records does not request a signature.
-              </p>
+              <h2 className="text-sm font-medium">Wallet connection</h2>
+              <p className="mt-1 text-xs text-mute">Transactions require your explicit wallet approval.</p>
             </div>
           </div>
-          <span className={`border px-2 py-1 text-xs ${connected ? "border-acc/50 text-acc" : "border-line text-mute"}`}>
+          <span className={`rounded-full border px-2.5 py-1 text-xs ${connected ? "border-ok/40 bg-ok/10 text-ok" : "border-line text-mute"}`}>
             {connected ? "Connected" : "Not connected"}
           </span>
         </div>
-        <div className="space-y-3 p-4">
+        <div className="space-y-4 p-4">
           {connected && publicKey ? (
-            <div className="space-y-2">
-              <div className="text-xs text-mute">Connected wallet address</div>
+            <div>
               <div className="break-all font-mono text-sm text-ink">{publicKey.toBase58()}</div>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={copyWalletAddress}
-                  className="inline-flex h-9 items-center gap-2 border border-line px-3 text-xs hover:bg-line"
+                  className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs hover:bg-line"
                 >
                   <Copy size={14} /> Copy address
                 </button>
@@ -526,7 +521,7 @@ function Wallets() {
                     href={`https://explorer.solana.com/address/${encodeURIComponent(publicKey.toBase58())}${explorerCluster}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-2 border border-line px-3 text-xs hover:bg-line"
+                    className="mt-3 inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs hover:bg-line"
                   >
                     <ExternalLink size={14} /> View on Explorer
                   </a>
@@ -534,63 +529,48 @@ function Wallets() {
               </div>
             </div>
           ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs text-mute">Wallet identity</div>
-                  <p className="mt-1 text-sm text-ink">No wallet is connected.</p>
-                </div>
-                <div className="border border-line px-3 py-2 text-xs text-mute">
-                  Network: <span className="text-ink">{SOLANA_NETWORK}</span>
-                </div>
-              </div>
+            <div className="space-y-3">
+              <p className="text-sm text-mute">Use <span className="text-ink">Select Wallet</span> to connect when you need to sign.</p>
               {configuredReadOnlyWallet && (
-                <div className="border border-line bg-bg/60 p-3">
-                  <div className="text-xs text-mute">Configured read-only assessment target · not a connected wallet</div>
+                <div className="rounded-lg border border-line bg-bg/50 p-3">
+                  <div className="text-xs text-mute">Read-only assessment target</div>
                   <div className="mt-1 break-all font-mono text-sm text-ink">{configuredReadOnlyWallet}</div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={copyWalletAddress}
-                      className="inline-flex h-8 items-center gap-2 border border-line px-2 text-xs hover:bg-line"
+                      className="inline-flex h-8 items-center gap-2 rounded-lg border border-line px-2.5 text-xs hover:bg-line"
                     >
-                      <Copy size={13} /> Copy address
+                      <Copy size={13} /> Copy
                     </button>
                     {SOLANA_NETWORK !== "localnet" && (
                       <a
                         href={`https://explorer.solana.com/address/${encodeURIComponent(configuredReadOnlyWallet)}${explorerCluster}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-8 items-center gap-2 border border-line px-2 text-xs hover:bg-line"
+                        className="inline-flex h-8 items-center gap-2 rounded-lg border border-line px-2.5 text-xs hover:bg-line"
                       >
-                        <ExternalLink size={13} /> View on Explorer
+                        <ExternalLink size={13} /> Explorer
                       </a>
                     )}
                   </div>
                 </div>
               )}
-            </>
-          )}
-          {availableWallets.length > 0 ? (
-            <div>
-              <div className="text-xs text-mute">Detected wallet adapters</div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {availableWallets.map(({ adapter, readyState }) => (
-                  <span key={adapter.name} className="border border-line px-2 py-1 text-xs text-ink">
-                    {adapter.name} · {readyState === WalletReadyState.Installed ? "installed" : "available"}
-                  </span>
-                ))}
-              </div>
-              {!connected && (
-                <p className="mt-2 text-xs text-mute">
-                  Use <span className="text-ink">Select Wallet</span> above to choose an adapter and approve connection.
-                </p>
+              {availableWallets.length > 0 ? (
+                <details className="text-xs text-mute">
+                  <summary className="cursor-pointer">Wallets detected ({availableWallets.length})</summary>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {availableWallets.map(({ adapter, readyState }) => (
+                      <span key={adapter.name} className="rounded-full border border-line px-2.5 py-1 text-ink">
+                        {adapter.name} · {readyState === WalletReadyState.Installed ? "installed" : "available"}
+                      </span>
+                    ))}
+                  </div>
+                </details>
+              ) : (
+                <p className="text-xs text-mute">No compatible wallet detected. Use a Wallet Standard-compatible Solana wallet.</p>
               )}
             </div>
-          ) : (
-            <p className="text-xs text-mute">
-              No compatible wallet is detected. Install Phantom, Solflare, or another Wallet Standard-compatible wallet.
-            </p>
           )}
           {connecting && <p className="text-xs text-mute">Waiting for wallet approval…</p>}
           {disconnecting && <p className="text-xs text-mute">Disconnecting wallet…</p>}
@@ -599,7 +579,7 @@ function Wallets() {
               type="button"
               onClick={disconnectWallet}
               disabled={disconnecting}
-              className="h-9 border border-line px-3 text-xs hover:bg-line disabled:opacity-50"
+              className="h-9 rounded-lg border border-line px-3 text-xs hover:bg-line disabled:opacity-50"
             >
               Disconnect wallet
             </button>
@@ -631,12 +611,12 @@ function Alerts() {
     <div className="space-y-5">
       <PageHeading
         title="Alerts"
-        description="Verified alert records written by authorized reporters. CredLayer does not generate or submit alerts automatically."
+        description="Verified alerts recorded by authorized reporters."
         onRefresh={alertsResource.refresh}
         refreshing={refreshing}
       />
       <ResourcePanel
-        title="Market integrity alerts"
+        title="Alert records"
         state={alertsResource.state}
         initialMessage="Reading CredLayer alert accounts."
         emptyMessage="No on-chain market alerts are recorded."
@@ -654,7 +634,7 @@ function ActivityLog() {
     <div className="space-y-5">
       <PageHeading
         title="Activity"
-        description="Confirmed Solana transactions that reference the CredLayer program, with signatures linked to the Explorer."
+        description="Confirmed transactions that reference the CredLayer program."
         onRefresh={activity.refresh}
         refreshing={refreshing}
       />
@@ -700,32 +680,24 @@ export function AppShell() {
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-line bg-panel p-4 md:flex">
         <div className="flex items-center gap-3 border-b border-line px-2 py-4">
           <ShieldCheck size={18} className="text-acc" />
-          <div>
-            <div className="font-semibold tracking-tight text-ink">CredLayer</div>
-            <div className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-mute">Market Integrity</div>
-          </div>
+          <div className="font-semibold tracking-tight text-ink">CredLayer</div>
         </div>
         <nav aria-label="Main navigation" className="mt-5 flex flex-col gap-1">
-        {TABS.map(([name, Icon]) => (
-          <button
-            key={name}
-            type="button"
-            onClick={() => navigateTo(name)}
-            aria-current={tab === name ? "page" : undefined}
-            className={`flex h-11 items-center gap-3 rounded-lg px-3 text-left text-sm transition ${
-              tab === name ? "bg-acc/10 font-medium text-acc" : "text-mute hover:bg-line/70 hover:text-ink"
-            }`}
-          >
-            <Icon size={16} />
-            {name}
-          </button>
-        ))}
+          {TABS.map(([name, Icon]) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => navigateTo(name)}
+              aria-current={tab === name ? "page" : undefined}
+              className={`flex h-11 items-center gap-3 rounded-lg px-3 text-left text-sm transition ${
+                tab === name ? "bg-acc/10 font-medium text-acc" : "text-mute hover:bg-line/70 hover:text-ink"
+              }`}
+            >
+              <Icon size={16} />
+              {name}
+            </button>
+          ))}
         </nav>
-        <div className="mt-auto rounded-lg border border-line bg-bg/50 p-3">
-          <div className="text-[10px] uppercase tracking-[0.16em] text-mute">Network</div>
-          <div className="mt-1 text-sm font-medium text-ink">{SOLANA_NETWORK}</div>
-          <p className="mt-2 text-xs leading-5 text-mute">Writes always require an explicit wallet signature.</p>
-        </div>
       </aside>
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-bg/95 px-4 backdrop-blur sm:px-6">
         <div className="flex min-w-0 items-center gap-2">

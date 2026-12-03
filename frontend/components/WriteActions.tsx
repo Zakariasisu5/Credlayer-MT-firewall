@@ -2,6 +2,7 @@
 
 import { PublicKey } from "@solana/web3.js";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useProgramStatus } from "@/lib/hooks/use-program-status";
 import { useMarkets } from "@/lib/hooks/use-markets";
@@ -48,10 +49,30 @@ function WriteResult({ message }: { message: string | null }) {
   ) : null;
 }
 
-function ActionShell({ title, children }: { title: string; children: ReactNode }) {
+function ActionShell({
+  title,
+  children,
+  collapsible = false,
+}: {
+  title: string;
+  children: ReactNode;
+  collapsible?: boolean;
+}) {
+  if (collapsible) {
+    return (
+      <details className="group rounded-xl border border-line bg-panel shadow-sm">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium text-ink">
+          {title}
+          <ChevronDown size={16} className="shrink-0 text-mute transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-line p-4">{children}</div>
+      </details>
+    );
+  }
+
   return (
-    <section className="border border-line bg-panel p-4">
-      <h3 className="text-sm font-medium">{title}</h3>
+    <section className="rounded-xl border border-line bg-panel p-4 shadow-sm">
+      <h3 className="text-sm font-medium text-ink">{title}</h3>
       {children}
     </section>
   );
@@ -180,7 +201,7 @@ export function RegisterMarketAction({ onComplete }: { onComplete: () => void })
   }
 
   return (
-    <ActionShell title="Register a market">
+    <ActionShell title="Register a market" collapsible>
       <p className="mt-2 text-xs text-mute">
         The program stores SHA-256 hashes of the identifier and name, not the original text. The connected operator pays the transaction fee.
       </p>
@@ -485,15 +506,7 @@ function RegisterReporterAction({ onComplete }: { onComplete: () => void }) {
 
   if (!status?.platformConfiguration) return null;
   const isAdmin = publicKey?.toBase58() === status.platformConfiguration.admin;
-  if (!isAdmin) {
-    return (
-      <ActionShell title="Reporter authorization">
-        <p className="mt-2 text-xs text-mute">
-          Only the platform administrator can register reporters. Current administrator: {status.platformConfiguration.admin}
-        </p>
-      </ActionShell>
-    );
-  }
+  if (!isAdmin) return null;
 
   return (
     <ActionShell title="Authorize a market reporter">
@@ -546,13 +559,12 @@ function SubmitAlertAction({
     if (confirmed) onComplete();
   }
 
-  const reporter = reporterResource.state.status === "success"
-    ? reporterResource.state.data
-    : null;
+  const reporterState = reporterResource.state;
+  const reporter = reporterState.status === "success" ? reporterState.data : null;
   const enabled = Boolean(publicKey && reporter?.active && markets.some((market) => market.marketId === marketId));
   const activeMarkets = markets.filter((market) => market.isActive);
 
-  if (marketState.status === "error") {
+  if (marketState.status === "error" || marketState.status === "unavailable") {
     return (
       <ActionShell title="Submit a verified market alert">
         <p className="mt-2 text-xs text-mute">{marketState.message}</p>
@@ -581,17 +593,29 @@ function SubmitAlertAction({
   return (
     <ActionShell title="Submit a verified market alert">
       <p className="mt-2 text-xs text-mute">
-        Only an active on-chain reporter can submit. Use alert evidence produced by a verified source; this form does not detect suspicious activity.
+        For authorized reporters. Evidence must come from a verified source; this form does not detect suspicious activity.
       </p>
-      {publicKey && !reporter && (
-        <p className="mt-2 text-xs text-mute">
-          This wallet is not registered as a reporter. Ask the platform administrator to authorize it first.
+      {!publicKey ? (
+        <p className="mt-3 rounded-lg border border-line bg-bg/50 p-3 text-xs text-mute">
+          Connect a wallet to check reporter access and submit an alert.
         </p>
-      )}
-      <form className="mt-3 space-y-2" onSubmit={handleSubmit}>
-        <label className="block text-xs text-mute">
+      ) : reporterState.status === "initial" || reporterState.status === "loading" ? (
+        <p role="status" className="mt-3 text-xs text-mute">Checking reporter access…</p>
+      ) : reporterState.status === "error" || reporterState.status === "unavailable" ? (
+        <p role="alert" className="mt-3 text-xs text-amber-200">{reporterState.message}</p>
+      ) : !reporter ? (
+        <p className="mt-3 rounded-lg border border-line bg-bg/50 p-3 text-xs text-mute">
+          This wallet is not an authorized reporter. Ask the platform administrator to grant access.
+        </p>
+      ) : !reporter.active ? (
+        <p className="mt-3 rounded-lg border border-line bg-bg/50 p-3 text-xs text-mute">
+          Reporter access for this wallet is inactive.
+        </p>
+      ) : (
+      <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={handleSubmit}>
+        <label className="block text-xs text-mute sm:col-span-2">
           Registered market
-          <select required value={marketId} onChange={(event) => setMarketId(event.target.value)} className="mt-1 h-9 w-full border border-line bg-bg px-2 text-sm text-ink">
+          <select required value={marketId} onChange={(event) => setMarketId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm text-ink">
             <option value="">Select an on-chain market</option>
             {activeMarkets.map((market) => (
               <option key={market.address} value={market.marketId}>
@@ -601,25 +625,26 @@ function SubmitAlertAction({
           </select>
         </label>
         <label className="block text-xs text-mute">
-          Alert ID (unique unsigned integer)
-          <input required inputMode="numeric" pattern="[0-9]+" value={alertId} onChange={(event) => setAlertId(event.target.value)} className="mt-1 h-9 w-full border border-line bg-bg px-2 text-sm text-ink" />
+          Alert ID
+          <input required inputMode="numeric" pattern="[0-9]+" value={alertId} onChange={(event) => setAlertId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm text-ink" />
         </label>
         <label className="block text-xs text-mute">
-          Severity code (0-4, defined by the reporting integration)
-          <input required type="number" min="0" max="4" step="1" value={severity} onChange={(event) => setSeverity(event.target.value)} className="mt-1 h-9 w-full border border-line bg-bg px-2 text-sm text-ink" />
+          Severity (0–4)
+          <input required type="number" min="0" max="4" step="1" value={severity} onChange={(event) => setSeverity(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm text-ink" />
         </label>
         <label className="block text-xs text-mute">
-          Alert type code (0-4, defined by the reporting integration)
-          <input required type="number" min="0" max="4" step="1" value={alertType} onChange={(event) => setAlertType(event.target.value)} className="mt-1 h-9 w-full border border-line bg-bg px-2 text-sm text-ink" />
+          Alert type (0–4)
+          <input required type="number" min="0" max="4" step="1" value={alertType} onChange={(event) => setAlertType(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm text-ink" />
         </label>
-        <label className="block text-xs text-mute">
+        <label className="block text-xs text-mute sm:col-span-2">
           SHA-256 evidence hash (64 hexadecimal characters)
-          <input required pattern="(?:0x)?[0-9a-fA-F]{64}" value={evidenceHash} onChange={(event) => setEvidenceHash(event.target.value)} className="mt-1 h-9 w-full border border-line bg-bg px-2 font-mono text-sm text-ink" />
+          <input required pattern="(?:0x)?[0-9a-fA-F]{64}" value={evidenceHash} onChange={(event) => setEvidenceHash(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-line bg-bg px-3 font-mono text-sm text-ink" />
         </label>
-        <button type="submit" disabled={!enabled || write.pending} className="h-9 border border-line px-3 text-sm disabled:opacity-50">
+        <button type="submit" disabled={!enabled || write.pending} className="h-10 rounded-lg border border-acc px-4 text-sm text-ink hover:bg-acc/10 disabled:opacity-50 sm:col-span-2">
           {write.pending ? "Waiting for wallet approval…" : "Review alert transaction"}
         </button>
       </form>
+      )}
       <WriteResult message={write.message} />
     </ActionShell>
   );
@@ -640,6 +665,7 @@ function AlertStatusAction({
   const write = useWriteState();
   const signer = publicKey;
   const selectedMarket = market;
+  if (alert.status !== 0 && alert.status !== 1) return null;
   if (!selectedMarket || !signer || !status?.platformConfiguration) return null;
   if (
     signer.toBase58() !== selectedMarket.operator &&
@@ -657,7 +683,8 @@ function AlertStatusAction({
   }
 
   return (
-    <div className="mt-2 flex gap-2">
+    <ActionShell title={`Update alert ${alert.alertId}`}>
+    <div className="flex flex-wrap gap-2">
       {alert.status === 0 && (
         <button type="button" disabled={write.pending} onClick={() => update(1)} className="h-8 border border-line px-2 text-xs disabled:opacity-50">
           Mark under review
@@ -670,6 +697,7 @@ function AlertStatusAction({
       )}
       <WriteResult message={write.message} />
     </div>
+    </ActionShell>
   );
 }
 
@@ -707,8 +735,12 @@ export function AlertWriteActions({
   const status = programStatusData(programStatus.state);
 
   return (
-    <div className="space-y-3">
-      <InitializePlatformAction onComplete={onComplete} />
+    <details className="group rounded-xl border border-line bg-panel shadow-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium text-ink">
+        Alert actions
+        <ChevronDown size={16} className="shrink-0 text-mute transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 border-t border-line p-4">
       <RegisterReporterAction onComplete={onComplete} />
       {!status && (
         <ActionShell title="Market alert submission unavailable">
@@ -739,6 +771,7 @@ export function AlertWriteActions({
           onComplete={onComplete}
         />
       ))}
-    </div>
+      </div>
+    </details>
   );
 }
